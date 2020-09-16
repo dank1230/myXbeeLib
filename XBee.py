@@ -1,6 +1,5 @@
 import serial
 import time
-from collections import deque
 
 # api frame types
 API_FRAME_TYPE_RX_PACK               = 0x90
@@ -56,19 +55,21 @@ class XBee():
         return apiFrames
 
     def CheckApiFrameRxPack(self, apiFrame):
+        if apiFrame == bytearray():
+            #print('empty frame error')
+            return False
         apiFrame = self.UnescApiFrame(apiFrame)
         if len(apiFrame) < 16:
-            print('length min error')
+            print('length min error:' + self.StrApiFrame(apiFrame))
             return False
         elif len(apiFrame[3:-1]) != (apiFrame[1] << 8) + apiFrame[2]:
-            print('length bytes error')
+            print('length bytes error:' + self.StrApiFrame(apiFrame))
             return False
         elif (sum(apiFrame[3:]) & 0xFF) != 0xFF:
-            print('checksum error')
+            print('checksum error:' + self.StrApiFrame(apiFrame))
             return False
         return True
 
-    # the start delimeter (first byte) is not escaped
     def EscApiFrame(self, apiFrame):
         escApiFrame = bytearray()
         escApiFrame.append(apiFrame[0])
@@ -120,24 +121,44 @@ class XBee():
         print('exiting command mode...')
         return SendAtCmd('CN')
     
-    def SendRemAtCmdReq(self, cmdChars, paramVal = bytearray(), frameId = 0, addr64 = 0xFFFFFFFFFFFFFFFF, addr16 = 0xFFFE, remCmdOpts = REM_AT_CMD_OPT_DISABLE_ACK):
-        frameLen = len(paramVal) + 15
-        lenHi = (frameLen & 0xFF00) >> 8
-        lenLo = frameLen & 0x00FF
-        apiFrame = bytearray([XB_START_DELIM, lenHi, lenLo, XB_FRAME_TYPE_REM_AT_CMD_REQ, frameId, addr64, addr16, remCmdOpts])
-        apiFrame.extend(atcmd)
+    def GetApiFrameRemAtCmdReq(self, frameId = 0, addr64 = bytearray([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), addr16 = bytearray([0xFF, 0xFE]), remCmdOpts = REM_AT_CMD_OPT_DISABLE_ACK, atCmd = bytearray(), paramVal = bytearray()):
+        apiFrame = bytearray()
+        apiFrame.append(XB_FRAME_TYPE_REM_AT_CMD_REQ)
+        apiFrame.append(frameId)
+        apiFrame.extend(addr64)
+        apiFrame.extend(addr16)
+        apiFrame.append(remCmdOpts)
+        apiFrame.extend(atCmd)
         if len(paramVal) > 0:
-            frame.extend(paramVal)
-        frame.append(0xFF - (sum(frame[3:]) & 0xFF))
-        frame = self.Escape(frame)
-        self.serial.write(frame)
+            apiFrame.extend(paramVal)
+        frameLen = (len(apiFrame)).to_bytes(2, 'big')
+        frameCs = self.GetApiFrameCs(apiFrame)
+        apiFrame.insert(0, frameLen[0])
+        apiFrame.insert(0, frameLen[1])
+        apiFrame.insert(0, START_DELIM)
+        apiFrame.append(frameCs)
+        return apiFrame
+        
+    def GetApiFrameTxReq(self, frameId = 0, addr64 = bytearray([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), addr16 = bytearray([0xFF, 0xFE]), bcastRad = 0, txOpts = TX_REQ_OPT_DISABLE_ACK, payloadData = bytearray()):
+        apiFrame = bytearray()
+        apiFrame.append(API_FRAME_TYPE_TX_REQ)
+        apiFrame.append(frameId)
+        apiFrame.extend(addr64)
+        apiFrame.extend(addr16)
+        apiFrame.append(bcastRad)
+        apiFrame.append(txOpts)
+        apiFrame.extend(payloadData)
+        frameLen = (len(apiFrame)).to_bytes(2, 'big')
+        frameCs = self.GetApiFrameCs(apiFrame)
+        apiFrame.insert(0, frameLen[1])
+        apiFrame.insert(0, frameLen[0])
+        apiFrame.insert(0, START_DELIM)
+        apiFrame.append(frameCs)
+        return apiFrame
     
-    def SendTxReq(self, payloadData, frameId = 0, addr64 = 0xFFFFFFFFFFFFFFFF, addr16 = 0xFFFE, bcastRad = 0, txOpts = TX_REQ_OPT_DISABLE_ACK):
-        frameLen = len(payloadData) + 14
-        lenHi = (frameLen & 0xFF00) >> 8
-        lenLo = frameLen & 0x00FF
-        apiFrame = bytearray([START_DELIM, lenHi, lenLo, XB_FRAME_TYPE_TX_REQ, frameId, addr64, addr16, bcastRad, txOpts])
-        apiFrame.extend(payloaddata)
-        apiFrame.append(0xFF - (sum(apiFrame[3:]) & 0xFF))
-        apiFrame = self.Escape(apiFrame)
-        self.serial.write(apiFrame)
+    def GetApiFrameCs(self, apiFrame):
+        return 0xFF - (sum(apiFrame) & 0xFF)
+    
+    def WriteSerRxBuff(self, apiFrames):
+        for apiFrame in apiFrames:
+            self.serial.write(self.EscApiFrame(apiFrame))
