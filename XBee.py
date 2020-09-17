@@ -1,6 +1,9 @@
 import serial
 import time
 
+# api frame length
+API_FRAME_LEN_MIN                    = 5
+
 # api frame types
 API_FRAME_TYPE_RX_PACK               = 0x90
 API_FRAME_TYPE_TX_REQ                = 0x10
@@ -44,22 +47,21 @@ class XBee():
         byteCount = self.serial.inWaiting()
         for _ in range(byteCount):
             dataByte = self.serial.read()
-            if dataByte == b'~':
-                if self.CheckApiFrameRxPack(self.byteBuff):
-                    apiFrames.append(self.byteBuff)
+            if dataByte == b'~' and len(self.byteBuff) > 0:
+                frame = self.UnescApiFrame(self.byteBuff)
                 self.byteBuff = bytearray()
+                if self.CheckApiFrameRxPack(frame):
+                    apiFrames.append(frame)
             self.byteBuff.extend(dataByte)
-        if self.CheckApiFrameRxPack(self.byteBuff):
-            apiFrames.append(self.byteBuff)
-            self.byteBuff = bytearray()
+        if len(self.byteBuff) > 0:
+            frame = self.UnescApiFrame(self.byteBuff)
+            if self.CheckApiFrameRxPack(frame):
+                apiFrames.append(frame)
+                self.byteBuff = bytearray()
         return apiFrames
 
     def CheckApiFrameRxPack(self, apiFrame):
-        if apiFrame == bytearray():
-            print('empty frame error')
-            return False
-        apiFrame = self.UnescApiFrame(apiFrame)
-        if len(apiFrame) < 16:
+        if len(apiFrame) < API_FRAME_LEN_MIN:
             print('length min error:' + self.StrApiFrame(apiFrame))
             return False
         elif len(apiFrame[3:-1]) != (apiFrame[1] << 8) + apiFrame[2]:
@@ -72,7 +74,7 @@ class XBee():
 
     def StrApiFrame(self, apiFrame):
         return ' '.join('{:02X}'.format(dataByte) for dataByte in apiFrame)
-
+        
     def EscApiFrame(self, apiFrame):
         escApiFrame = bytearray()
         escApiFrame.append(apiFrame[0])
@@ -86,8 +88,9 @@ class XBee():
 
     def UnescApiFrame(self, apiFrame):
         unescApiFrame = bytearray()
+        unescApiFrame.append(apiFrame[0])
         esc = False
-        for dataByte in apiFrame:
+        for dataByte in apiFrame[1:]:
             if esc:
                 unescApiFrame.append(dataByte ^ 0x20)
                 esc = False
