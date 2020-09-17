@@ -56,7 +56,7 @@ class XBee():
 
     def CheckApiFrameRxPack(self, apiFrame):
         if apiFrame == bytearray():
-            #print('empty frame error')
+            print('empty frame error')
             return False
         apiFrame = self.UnescApiFrame(apiFrame)
         if len(apiFrame) < 16:
@@ -70,15 +70,18 @@ class XBee():
             return False
         return True
 
+    def StrApiFrame(self, apiFrame):
+        return ' '.join('{:02X}'.format(dataByte) for dataByte in apiFrame)
+
     def EscApiFrame(self, apiFrame):
         escApiFrame = bytearray()
         escApiFrame.append(apiFrame[0])
         for dataByte in apiFrame[1:]:
-            if dataByte in this.resChar:
+            if dataByte in self.resChar:
                 escApiFrame.append(ESC_CHAR)
                 escApiFrame.append(dataByte ^ 0x20)
             else:
-                escApiFrame.append(dateByte)
+                escApiFrame.append(dataByte)
         return escApiFrame
 
     def UnescApiFrame(self, apiFrame):
@@ -156,8 +159,8 @@ class XBee():
         apiFrame.append(frameCs)
         return apiFrame
     
-    def GetApiFrameCs(self, apiFrame):
-        return 0xFF - (sum(apiFrame) & 0xFF)
+    def GetApiFrameCs(self, frameData):
+        return 0xFF - (sum(frameData) & 0xFF)
     
     def WriteSerRxBuff(self, apiFrames):
         for apiFrame in apiFrames:
