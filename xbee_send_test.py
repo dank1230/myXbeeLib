@@ -4,7 +4,7 @@ import tkinter as tk
 from tkinter import *
 
 FRAME_SEND_COUNT                     = 1
-FRAME_SEND_WAIT                      = 0.25
+FRAME_SEND_WAIT                      = 5
 
 TB_LINE_COUNT                        = 25
 TB_CHAR_COUNT                        = 100
