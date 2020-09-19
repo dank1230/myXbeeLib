@@ -112,10 +112,11 @@ class XBee():
         return (response == 'OK\r')
     
     def SendAtCmd(self, cmdChars, paramVal = ''):
+        print('sending at command:' + cmdChars)
         atCmd = 'AT' + cmdChars
         if paramVal != '':
+            print('parameter:' + paramVal)
             atCmd += paramVal
-        print('sending at command:' + atCmd)
         atCmd += '\r'
         self.serial.write(atCmd.encode('utf-8'))
         time.sleep(1)

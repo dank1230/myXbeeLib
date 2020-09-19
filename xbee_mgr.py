@@ -32,8 +32,10 @@ COL_COUNT                            = 3
 
 SER_PORT_XBEE_0                      = 'COM5'
 
-ADDR16_XB_1                          = 0x0001
-ADDR16_XB_2                          = 0x0002
+ADDR16_XB_UNKNOWN                    = bytearray([0xFF, 0xFE])
+ADDR16_XB_0                          = bytearray([0x00, 0x00])
+ADDR64_XB_1                          = bytearray([0x00,0x13,0xA2,0x00,0x41,0xC7,0xA2,0xA5])
+ADDR64_XB_2                          = bytearray([0x00,0x13,0xA2,0x00,0x41,0xBF,0x55,0xBB])
 
 #*********************************************************************************************************
 #program
@@ -125,77 +127,80 @@ def SetPropsXbee0(event):
         xbee.SendAtCmd('WR')
         xbee.ExitCmdMode()
 
-def ConfigPropXbeeN(addr16, atCmd, paramVal = ''):
-    queryVal = ''
+def ConfigPropXbeeN(addr64, atCmd, paramVal = ''):
     apiFrames = []
+    cmdStatus = ''
+    queryVal = ''
     ConfigPropXbeeN.frameId = (ConfigPropXbeeN.frameId + 1) % 255
     apiFrames.append(xbee.GetApiFrameRemAtCmdReq(
         ConfigPropXbeeN.frameId,
-        bytearray([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]),
-        bytearray([(addr16 >> 8) & 0xFF, addr16 & 0xFF]),
+        addr64,
+        ADDR16_XB_UNKNOWN,
         XBee.REM_AT_CMD_OPT_DISABLE_ACK,
         bytearray(atCmd, 'ascii'),
         bytearray.fromhex(paramVal)))
     xbee.WriteSerRxBuff(apiFrames)
-    print('sending remote at command:' +  atCmd + ' parameter:' + paramVal)
+    print('sending remote at command:' +  atCmd)
+    if paramVal != '':
+        print('parameter:' + paramVal)
     time.sleep(1)
     apiFrames = xbee.ReadSerTxBuff()
     if len(apiFrames) > 0:
         respFrame = apiFrames[0]
         if respFrame[3] == XBee.API_FRAME_TYPE_REM_AT_CMD_RESP and \
            respFrame[4] == ConfigPropXbeeN.frameId and \
-           (respFrame[13] << 8) | respFrame[14] == addr16 and \
+           respFrame[5:13] == addr64 and \
            chr(respFrame[15]) + chr(respFrame[16]) == atCmd:
             cmdStatus = xbee.GetRemAtCmdRespStatus(respFrame[17])
-            print("command status:" + cmdStatus)
             if cmdStatus == 'OK' and len(respFrame[18:-1]) > 0:
                 for val in respFrame[18:-1]:
                     queryVal += "{:02X}".format(val)
                 print('query value:' + queryVal)
+    print("command status:" + cmdStatus)
     return queryVal
 # static variable in this function for frameId
 ConfigPropXbeeN.frameId = 0
 
-def GetPropXbeeN(addr16, atCmd):
-    return ConfigPropXbeeN(addr16, atCmd)
+def GetPropXbeeN(addr64, atCmd):
+    return ConfigPropXbeeN(addr64, atCmd)
     
-def SetPropXbeeN(addr16, atCmd, paramVal):
-    return ConfigPropXbeeN(addr16, atCmd, paramVal)
+def SetPropXbeeN(addr64, atCmd, paramVal):
+    return ConfigPropXbeeN(addr64, atCmd, paramVal)
 
-def GetPropsXbeeN(xbeeNum, addr16):
+def GetPropsXbeeN(xbeeNum, addr64):
     for rowIdx in range(ROW_COUNT):
-        paramValField[rowIdx][colIdx].delete(1.0, tk.END)
-    paramValField[ROW_IDX_XB_NTWK_CHAN][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'CH')) 
-    paramValField[ROW_IDX_XB_NTWK_PAN][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'ID'))  
-    paramValField[ROW_IDX_XB_NTWK_MAC][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'MM'))  
-    paramValField[ROW_IDX_XB_ADDR_SER][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'SH') + GetPropXbeeN(addr16, 'SL')) 
-    paramValField[ROW_IDX_XB_ADDR_SOURCE][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'MY'))
-    paramValField[ROW_IDX_XB_ADDR_DEST_HI][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'DH'))
-    paramValField[ROW_IDX_XB_ADDR_DEST_LO][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'DL'))   
-    paramValField[ROW_IDX_XB_DIAG_FW][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'VR'))     
-    paramValField[ROW_IDX_XB_DIAG_BL][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'VH'))     
-    paramValField[ROW_IDX_XB_DIAG_HW][xbeeNum].insert(tk.END, GetPropXbeeN(addr16, 'HV'))
+        paramValField[rowIdx][xbeeNum].delete(1.0, tk.END)
+    paramValField[ROW_IDX_XB_NTWK_CHAN][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'CH')) 
+    paramValField[ROW_IDX_XB_NTWK_PAN][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'ID'))  
+    paramValField[ROW_IDX_XB_NTWK_MAC][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'MM'))  
+    paramValField[ROW_IDX_XB_ADDR_SER][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'SH') + GetPropXbeeN(addr64, 'SL')) 
+    paramValField[ROW_IDX_XB_ADDR_SOURCE][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'MY'))
+    paramValField[ROW_IDX_XB_ADDR_DEST_HI][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'DH'))
+    paramValField[ROW_IDX_XB_ADDR_DEST_LO][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'DL'))   
+    paramValField[ROW_IDX_XB_DIAG_FW][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'VR'))     
+    paramValField[ROW_IDX_XB_DIAG_BL][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'VH'))     
+    paramValField[ROW_IDX_XB_DIAG_HW][xbeeNum].insert(tk.END, GetPropXbeeN(addr64, 'HV'))
 
-def SetPropsXbeeN(xbeeNum, addr16):
-    SetPropXbeeN(addr16, 'CH', paramValField[ROW_IDX_XB_NTWK_CHAN][xbeeNum].get("1.0", "end-1c"))
-    SetPropXbeeN(addr16, 'ID', paramValField[ROW_IDX_XB_NTWK_PAN][xbeeNum].get("1.0", "end-1c"))
-    SetPropXbeeN(addr16, 'MM', paramValField[ROW_IDX_XB_NTWK_MAC][xbeeNum].get("1.0", "end-1c"))
-    SetPropXbeeN(addr16, 'MY', paramValField[ROW_IDX_XB_ADDR_SOURCE][xbeeNum].get("1.0", "end-1c"))
-    SetPropXbeeN(addr16, 'DH', paramValField[ROW_IDX_XB_ADDR_DEST_HI][xbeeNum].get("1.0", "end-1c"))
-    SetPropXbeeN(addr16, 'DL', paramValField[ROW_IDX_XB_ADDR_DEST_LO][xbeeNum].get("1.0", "end-1c"))
-    SetPropXbeeN(addr16, 'WR', '')
+def SetPropsXbeeN(xbeeNum, addr64):
+    SetPropXbeeN(addr64, 'CH', paramValField[ROW_IDX_XB_NTWK_CHAN][xbeeNum].get("1.0", "end-1c"))
+    SetPropXbeeN(addr64, 'ID', paramValField[ROW_IDX_XB_NTWK_PAN][xbeeNum].get("1.0", "end-1c"))
+    SetPropXbeeN(addr64, 'MM', paramValField[ROW_IDX_XB_NTWK_MAC][xbeeNum].get("1.0", "end-1c"))
+    SetPropXbeeN(addr64, 'MY', paramValField[ROW_IDX_XB_ADDR_SOURCE][xbeeNum].get("1.0", "end-1c"))
+    SetPropXbeeN(addr64, 'DH', paramValField[ROW_IDX_XB_ADDR_DEST_HI][xbeeNum].get("1.0", "end-1c"))
+    SetPropXbeeN(addr64, 'DL', paramValField[ROW_IDX_XB_ADDR_DEST_LO][xbeeNum].get("1.0", "end-1c"))
+    SetPropXbeeN(addr64, 'WR', '')
     
 def GetPropsXbee1(event):
-    GetPropsXbeeN(1, ADDR16_XB_1)
+    GetPropsXbeeN(1, ADDR64_XB_1)
     
 def SetPropsXbee1(event):
-    SetPropsXbeeN(1, ADDR16_XB_1)
+    SetPropsXbeeN(1, ADDR64_XB_1)
     
 def GetPropsXbee2(event):
-    GetPropsXbeeN(2, ADDR16_XB_2)
+    GetPropsXbeeN(2, ADDR64_XB_2)
     
 def SetPropsXbee2(event):
-    SetPropsXbeeN(2, ADDR16_XB_2)
+    SetPropsXbeeN(2, ADDR64_XB_2)
     
 btnXbeeProps = [[Button()] * 2] * COL_COUNT
 for colIdx in range(COL_COUNT):
