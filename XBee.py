@@ -108,28 +108,52 @@ class XBee():
         response = ''
         while self.serial.inWaiting() > 0:
             response += self.serial.read().decode('utf-8')
-        return response
+        print('response:' + response)
+        return (response == 'OK\r')
     
-    def SendAtCmd(self, cmdChars, paramVal = None):
+    def SendAtCmd(self, cmdChars, paramVal = ''):
         atCmd = 'AT' + cmdChars
-        if paramVal != None:
-            atCmd += paramVal.encode('hex')
-        atCmd += '\r'
+        if paramVal != '':
+            atCmd += paramVal
         print('sending at command:' + atCmd)
+        atCmd += '\r'
         self.serial.write(atCmd.encode('utf-8'))
         time.sleep(1)
         response = ''
         while self.serial.inWaiting() > 0:
             response += self.serial.read().decode('utf-8')
+        print('response:' + response)
         return response
 
     def ExitCmdMode(self):
         print('exiting command mode...')
-        return SendAtCmd('CN')
+        return self.SendAtCmd('CN')
+    
+    def GetRemAtCmdRespStatus(self, statusHex):
+        statusStr = ''
+        if statusHex == 0x00:
+            statusStr = 'OK'
+        elif statusHex == 0x01:
+            statusStr = 'ERROR'
+        elif statusHex == 0x02:
+            statusStr = 'Invalid Command'
+        elif statusHex == 0x03:
+            statusStr = 'Invalid Parameter'
+        elif statusHex == 0x04:
+            statusStr = 'Transmittion Failure'
+        elif statusHex == 0x0B:
+            statusStr = 'No Secure Session'
+        elif statusHex == 0x0C:
+            statusStr = 'Ecryption Error'
+        elif statusHex == 0x0D:
+            statusStr = 'Command was sent insecurely'
+        else:
+            statusStr = 'Unknown'
+        return statusStr
     
     def GetApiFrameRemAtCmdReq(self, frameId = 0, addr64 = bytearray([0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]), addr16 = bytearray([0xFF, 0xFE]), remCmdOpts = REM_AT_CMD_OPT_DISABLE_ACK, atCmd = bytearray(), paramVal = bytearray()):
         apiFrame = bytearray()
-        apiFrame.append(XB_FRAME_TYPE_REM_AT_CMD_REQ)
+        apiFrame.append(API_FRAME_TYPE_REM_AT_CMD_REQ)
         apiFrame.append(frameId)
         apiFrame.extend(addr64)
         apiFrame.extend(addr16)
@@ -139,8 +163,8 @@ class XBee():
             apiFrame.extend(paramVal)
         frameLen = (len(apiFrame)).to_bytes(2, 'big')
         frameCs = self.GetApiFrameCs(apiFrame)
-        apiFrame.insert(0, frameLen[0])
         apiFrame.insert(0, frameLen[1])
+        apiFrame.insert(0, frameLen[0])
         apiFrame.insert(0, START_DELIM)
         apiFrame.append(frameCs)
         return apiFrame
