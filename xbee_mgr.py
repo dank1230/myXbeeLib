@@ -33,7 +33,7 @@ COL_COUNT                            = 3
 SER_PORT_XBEE_0                      = 'COM5'
 
 ADDR16_XB_UNKNOWN                    = bytearray([0xFF, 0xFE])
-ADDR16_XB_0                          = bytearray([0x00, 0x00])
+
 ADDR64_XB_1                          = bytearray([0x00,0x13,0xA2,0x00,0x41,0xC7,0xA2,0xA5])
 ADDR64_XB_2                          = bytearray([0x00,0x13,0xA2,0x00,0x41,0xBF,0x55,0xBB])
 
