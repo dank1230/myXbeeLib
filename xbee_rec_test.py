@@ -10,9 +10,8 @@ TB_CHAR_COUNT                        = 100
 
 frmMain = tk.Tk()
 xb = XBee.XBee('COM5')
-lineIdx = 0
-apiFrames = []
 recCtr = 0
+lineIdx = 0
 
 frmMain.title('xbee rx test')
 frmMain.geometry('1100x550')
